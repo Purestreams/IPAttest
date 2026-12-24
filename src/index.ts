@@ -13,7 +13,10 @@ import {
   type PublicKey,
   type Alg,
 } from "./profile.ts";
-type Env = { IPATTEST_KEYS: string };
+type Env = {
+  IPATTEST_KEYS: string;
+  ATTEST_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
+};
 type Key = { jwk: PublicKey; pkcs8: string };
 async function loadKeys(secret: string) {
   const bundle: Key[] = JSON.parse(atob(secret));
@@ -68,6 +71,8 @@ export default {
         request.headers.has("cf-worker")
       )
         return error(403, "Direct Cloudflare ingress required");
+      if (!(await env.ATTEST_RATE_LIMIT.limit({ key: ip })).success)
+        return error(429, "Rate limit exceeded");
       let challenge;
       try {
         challenge = parse(request.headers.get("accept-signature") ?? "");

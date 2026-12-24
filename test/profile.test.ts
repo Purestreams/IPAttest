@@ -88,7 +88,7 @@ test("bad challenge", async () =>
   assert.equal(
     (
       await m.dispatchFetch(target, {
-        headers: { "cf-connecting-ip": "192.0.2.1", "accept-signature": "bad" },
+        headers: { "cf-connecting-ip": "192.0.2.3", "accept-signature": "bad" },
       })
     ).status,
     400,
@@ -112,3 +112,11 @@ test("reject POST", async () =>
   ));
 test("reject query", async () =>
   assert.equal((await m.dispatchFetch(target + "?ip=192.0.2.2")).status, 400));
+test("rate limit is per IP and does not affect discovery", async () => {
+  for (let i = 0; i < 5; i++) assert.equal((await get("classic", "192.0.2.10")).status, 200);
+  const limited = await get("classic", "192.0.2.10");
+  assert.equal(limited.status, 429);
+  assert.match(limited.headers.get("cache-control")!, /no-store/);
+  assert.equal((await get("classic", "192.0.2.11")).status, 200);
+  assert.equal((await m.dispatchFetch(origin + "/.well-known/jwks.json")).status, 200);
+});

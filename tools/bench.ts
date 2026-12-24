@@ -5,7 +5,8 @@ import { accept, modes } from "../src/profile.ts";
 import { capture, verify, type Pins } from "./verify.ts";
 const n = Number(process.env.SAMPLES ?? 500);
 if (!Number.isInteger(n) || n < 10) throw Error("Need at least ten samples");
-const m = local();
+// Allow all benchmark requests through the local limiter, including warmup.
+const m = local(3 * (n + 40) + 1);
 function stats(values: number[]) {
   values.sort((a, b) => a - b);
   const pct = (p: number) => +values[Math.ceil(p * n) - 1].toFixed(3);

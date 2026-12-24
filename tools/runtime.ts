@@ -1,7 +1,7 @@
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { buildSync } from "esbuild";
 import { generate } from "./keys.ts";
-export function local() {
+export function local(rateLimit = 5) {
   const script = buildSync({
     entryPoints: ["src/index.ts"],
     bundle: true,
@@ -21,6 +21,12 @@ export function local() {
           compatibilityDate: "2026-12-01",
           compatibilityFlags: ["webcrypto_modern_algorithms", "nodejs_compat"],
           bindings: { IPATTEST_KEYS: generate() },
+          ratelimits: {
+            ATTEST_RATE_LIMIT: {
+              namespace_id: "1001",
+              simple: { limit: rateLimit, period: 60 },
+            },
+          },
         },
       ],
     }),

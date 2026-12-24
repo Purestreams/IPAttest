@@ -13,7 +13,13 @@ TypeScript reference implementation of short-lived, signed IP observations on Cl
 * Windows 双击 deploy.cmd。Linux / macOS 在项目目录运行 `sh deploy.sh`。这会执行 npm ci 和 npm run deploy。首次按 Wrangler 提示在浏览器登录。如无法自动登录，先执行 `npx wrangler login`。
 * 每次首次在新目录部署会自动创建独立的 .dev.vars。请安全备份。更新现有实例时务必先恢复原文件，否则会更换签名身份。勿上传 .dev.vars、调试日志或任何密钥备份。
 * 使用上方按钮部署时，按下面的步骤生成 `IPATTEST_KEYS` Secret。部署页使用默认的 `npx wrangler deploy`。若平台没有提示输入 Secret，须在 Worker 设置里添加后再部署；缺失时签发接口返回 503。
-* 首次上线核实实际绑定、域名、限流及日志策略。对公网开放前建议为 /attest 设置限流。不要允许不受信任的协作者修改生产代码或自动部署配置。
+* 首次上线核实实际绑定、域名、限流及日志策略。不要允许不受信任的协作者修改生产代码或自动部署配置。
+
+### 限流
+
+`/attest` 使用 Cloudflare Workers Rate Limiting binding，默认每个来源 IP 每 60 秒 5 次；超过限制返回 HTTP 429。限流在签名前执行，无效的签名请求也会计入。公钥接口 `/.well-known/jwks.json` 不受此限制。可在 `wrangler.jsonc` 的 `ATTEST_RATE_LIMIT` 中调整 `limit` 和 `period`（Cloudflare 支持 10 或 60 秒），修改后重新部署。`namespace_id` 在同一 Cloudflare 账户内应与其他不需共享计数的限流绑定不同。
+
+此限制按 Cloudflare 数据中心分别近似计数，并非严格的全球配额；共享 IP 的用户也会共用额度。请根据实际流量调整，并按需在域名前配置额外的 WAF 规则。[Cloudflare 限流文档](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
 
 ### 生成 IPATTEST_KEYS
 
@@ -36,7 +42,7 @@ npm run dry
 npm run dev
 ```
 
-dev 使用 Miniflare 本机随机端口，每次启动生成临时密钥。保持服务运行，另开终端，填入刚才输出的完整地址。生产环境使用 HTTPS。
+dev 使用 Miniflare 本机随机端口，每次启动生成临时密钥，限流阈值与部署默认值相同。基准测试会临时提高本地限流阈值，以完成所有采样。保持服务运行，另开终端，填入刚才输出的完整地址。生产环境使用 HTTPS。
 
 ```sh
 URL=http://127.0.0.1:PORT

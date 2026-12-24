@@ -6,5 +6,12 @@
   "compatibility_flags": ["webcrypto_modern_algorithms", "nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "ratelimits": [
+    {
+      "name": "ATTEST_RATE_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
   "observability": { "enabled": false },
 }
