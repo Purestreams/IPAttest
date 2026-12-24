@@ -21,22 +21,22 @@ node tools/cli.ts request "$URL" hybrid "$N" > receipt.json
 node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt.json
 ```
 
-例如，通过本机 v2rayA 的 HTTP 代理（本例监听 `127.0.0.1:20171`）发起请求：
+例如，使用 `curl` 发起 `classic` 模式请求：
 
 ```sh
 N=$(node tools/cli.ts nonce)
-curl --proxy http://127.0.0.1:20171 -fsS \
+curl -fsS \
   -H "$(node tools/cli.ts header - classic "$N")" \
   "$URL/attest"
 ```
 
-一次通过该代理的实际测试中，签名响应正文如下（`ip` 是当时的代理出口地址，并非固定值）：
+一次实际测试的签名响应正文如下（`ip` 为当时观察到的请求来源地址）：
 
 ```json
 {"v":1,"ip":"192.9.226.203","timestamp":1798098647,"nonce":"b_yRxjbwBRGmw4xPxj5skhfZmWGMOl__Q9G3RtfDbe4","mode":"classic"}
 ```
 
-代理地址和端口请按本机配置调整；上面的 Node.js 请求示例不自动指定此代理。实际响应中的 IP 是 Cloudflare 观察到的请求来源；经过代理或 NAT 时，它可能与设备本身的地址不同，也可能随时间变化。以上 JSON 仅展示响应正文；完整收据还包括签名和摘要。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
+实际响应中的 IP 是 Cloudflare 观察到的请求来源，可能随网络环境和时间变化。以上 JSON 仅展示响应正文；完整收据还包括签名和摘要。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
 
 ## 部署
 
