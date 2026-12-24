@@ -12,8 +12,19 @@ TypeScript reference implementation of short-lived, signed IP observations on Cl
 
 * Windows 双击 deploy.cmd。Linux / macOS 在项目目录运行 `sh deploy.sh`。这会执行 npm ci 和 npm run deploy。首次按 Wrangler 提示在浏览器登录。如无法自动登录，先执行 `npx wrangler login`。
 * 每次首次在新目录部署会自动创建独立的 .dev.vars。请安全备份。更新现有实例时务必先恢复原文件，否则会更换签名身份。勿上传 .dev.vars、调试日志或任何密钥备份。
-* GitHub 按钮需要公开的仓库 URL。先执行 npm ci，在项目根目录运行 `npm run button -- https://github.com/OWNER/REPO`，将修改后的 README 和项目一起推送。已有 origin 可省略 URL。部署者运行 `npm run keygen`，将 .dev.vars 中第一个等号之后的完整值填入按钮部署页的 IPATTEST_KEYS Secret。不需要把它放在仓库或构建变量里。部署页使用默认的 npx wrangler deploy。若平台没有提示 Secret，须在 Worker 设置里添加再部署，缺失时签发接口返回 503。
+* 使用上方按钮部署时，按下面的步骤生成 `IPATTEST_KEYS` Secret。部署页使用默认的 `npx wrangler deploy`。若平台没有提示输入 Secret，须在 Worker 设置里添加后再部署；缺失时签发接口返回 503。
 * 首次上线核实实际绑定、域名、限流及日志策略。对公网开放前建议为 /attest 设置限流。不要允许不受信任的协作者修改生产代码或自动部署配置。
+
+### 生成 IPATTEST_KEYS
+
+在项目根目录运行（需要 Node.js 24.7+）：
+
+```sh
+npm run keygen
+node -e "console.log(require('node:fs').readFileSync('.dev.vars', 'utf8').trim().slice('IPATTEST_KEYS='.length))"
+```
+
+第一条命令生成包含私钥的 `.dev.vars`；第二条命令输出 Secret 的完整值，复制后填入 Cloudflare 部署页的 `IPATTEST_KEYS` Secret，或在 Worker 设置中添加。输出的内容和 `.dev.vars` 都是敏感信息，请妥善保管，不要上传或分享。若 `.dev.vars` 已存在，生成命令会拒绝覆盖；更新现有实例时应继续使用并安全备份原有密钥，否则签名身份会改变。
 
 ## 本地测试
 
