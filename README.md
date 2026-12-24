@@ -33,7 +33,13 @@ curl -fsS \
 一次实际测试的签名响应正文如下（`ip` 为当时观察到的请求来源地址）：
 
 ```json
-{"v":1,"ip":"192.9.226.203","timestamp":1798098647,"nonce":"b_yRxjbwBRGmw4xPxj5skhfZmWGMOl__Q9G3RtfDbe4","mode":"classic"}
+{
+  "v": 1,
+  "ip": "192.9.226.203",
+  "timestamp": 1798098647,
+  "nonce": "b_yRxjbwBRGmw4xPxj5skhfZmWGMOl__Q9G3RtfDbe4",
+  "mode": "classic"
+}
 ```
 
 实际响应中的 IP 是 Cloudflare 观察到的请求来源，可能随网络环境和时间变化。以上 JSON 仅展示响应正文；完整收据还包括签名和摘要。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
