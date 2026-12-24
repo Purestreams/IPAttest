@@ -6,6 +6,38 @@ TypeScript reference implementation of short-lived, signed IP observations on Cl
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Purestreams/IPAttest)
 <!-- end -->
 
+## 在线实例
+
+实例地址：[https://ipa.amiya.eu.org/](https://ipa.amiya.eu.org/)，公钥地址：[/.well-known/jwks.json](https://ipa.amiya.eu.org/.well-known/jwks.json)。
+
+在项目根目录运行以下示例，获取一份 `hybrid` 收据并验证（需要 Node.js 24.7+）：
+
+```sh
+npm ci
+URL=https://ipa.amiya.eu.org
+curl -fsS "$URL/.well-known/jwks.json" > pins.json
+N=$(node tools/cli.ts nonce)
+node tools/cli.ts request "$URL" hybrid "$N" > receipt.json
+node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt.json
+```
+
+例如，通过本机 v2rayA 的 HTTP 代理（本例监听 `127.0.0.1:20171`）发起请求：
+
+```sh
+N=$(node tools/cli.ts nonce)
+curl --proxy http://127.0.0.1:20171 -fsS \
+  -H "$(node tools/cli.ts header - classic "$N")" \
+  "$URL/attest"
+```
+
+一次通过该代理的实际测试中，签名响应正文如下（`ip` 是当时的代理出口地址，并非固定值）：
+
+```json
+{"v":1,"ip":"192.9.226.203","timestamp":1798098647,"nonce":"b_yRxjbwBRGmw4xPxj5skhfZmWGMOl__Q9G3RtfDbe4","mode":"classic"}
+```
+
+代理地址和端口请按本机配置调整；上面的 Node.js 请求示例不自动指定此代理。实际响应中的 IP 是 Cloudflare 观察到的请求来源；经过代理或 NAT 时，它可能与设备本身的地址不同，也可能随时间变化。以上 JSON 仅展示响应正文；完整收据还包括签名和摘要。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
+
 ## 部署
 
 使用 Node.js 24.7+（推荐 24 最新补丁版），需要 Cloudflare 账户。首次部署前检查 wrangler.jsonc 中的名称。默认名称 ipattest，部署会更新同名 Worker。
