@@ -1,0 +1,110 @@
+import { isIP } from "node:net";
+import {
+  algorithms,
+  parse,
+  decode,
+  b64,
+  native,
+  select,
+  params,
+  labels,
+  base,
+  digestOf,
+  type PublicKey,
+  type Alg,
+} from "./profile.ts";
+type Env = { IPATTEST_KEYS: string };
+type Key = { jwk: PublicKey; pkcs8: string };
+async function loadKeys(secret: string) {
+  const bundle: Key[] = JSON.parse(atob(secret));
+  const result = new Map<Alg, { key: CryptoKey; jwk: PublicKey }>();
+  for (const [i, a] of algorithms.entries()) {
+    const { pkcs8, jwk } = bundle[i];
+    const key = await crypto.subtle.importKey(
+      "pkcs8",
+      decode(pkcs8),
+      native[a],
+      false,
+      ["sign"],
+    );
+    const { kid, kty, alg, x, pub, crv } = jwk;
+    result.set(a, { key, jwk: { kid, kty, alg, x, pub, crv } });
+  }
+  return result;
+}
+let cache: ReturnType<typeof loadKeys> | undefined;
+const error = (status: number, msg: string) =>
+  new Response(msg, { status, headers: { "cache-control": "no-store" } });
+export default {
+  async fetch(request: Request, env: Env) {
+    const u = new URL(request.url);
+    if (request.method !== "GET") return error(405, "GET only");
+    if (u.search || u.hash || u.href !== u.origin + u.pathname)
+      return error(400, "Unexpected URL components");
+    if (u.pathname === "/")
+      return Response.json({
+        service: "IPAttest",
+        version: 1,
+        endpoint: "/attest",
+        keys: "/.well-known/jwks.json",
+      });
+    const discovery = u.pathname === "/.well-known/jwks.json";
+    if (!discovery && u.pathname !== "/attest")
+      return error(404, "Unknown endpoint");
+    if (!env.IPATTEST_KEYS) return error(503, "Keys not provisioned");
+    try {
+      if (discovery) {
+        const keys = await (cache ??= loadKeys(env.IPATTEST_KEYS));
+        return Response.json(
+          { keys: Array.from(keys.values(), (k) => k.jwk) },
+          { headers: { "cache-control": "public, max-age=60" } },
+        );
+      }
+      const ip = request.headers.get("cf-connecting-ip");
+      if (
+        !ip ||
+        !isIP(ip) ||
+        ip === "2a06:98c0:3600::103" ||
+        request.headers.has("cf-worker")
+      )
+        return error(403, "Direct Cloudflare ingress required");
+      let challenge;
+      try {
+        challenge = parse(request.headers.get("accept-signature") ?? "");
+      } catch {
+        return error(400, "Expected IPAttest v1 Accept-Signature");
+      }
+      const { mode, nonce } = challenge;
+      const keys = await (cache ??= loadKeys(env.IPATTEST_KEYS));
+      const timestamp = Math.floor(Date.now() / 1000);
+      const body = JSON.stringify({ v: 1, ip, timestamp, nonce, mode });
+      const digest = await digestOf(body);
+      const parts = await Promise.all(
+        select(mode).map(async (a) => {
+          const { key, jwk } = keys.get(a)!;
+          const p = params(a, jwk.kid, timestamp, nonce);
+          const sig = await crypto.subtle.sign(
+            native[a],
+            key,
+            base(u.href, digest, p),
+          );
+          return {
+            input: labels[a] + "=" + p,
+            signature: labels[a] + "=:" + b64(sig) + ":",
+          };
+        }),
+      );
+      return new Response(body, {
+        headers: {
+          "content-type": "application/json",
+          "cache-control": "private, no-store, no-transform",
+          "content-digest": digest,
+          "signature-input": parts.map((x) => x.input).join(", "),
+          signature: parts.map((x) => x.signature).join(", "),
+        },
+      });
+    } catch {
+      return error(503, "Signing unavailable");
+    }
+  },
+};

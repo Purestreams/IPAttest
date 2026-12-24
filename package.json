@@ -1,0 +1,32 @@
+{
+  "name": "ipattest",
+  "version": "0.1.0",
+  "description": "",
+  "scripts": {
+    "keygen": "node tools/keys.ts",
+    "dev": "node tools/dev.ts",
+    "deploy": "node tools/deploy.ts",
+    "test": "tsc && node --test test/*.test.ts",
+    "bench": "node tools/bench.ts",
+    "cli": "node tools/cli.ts",
+    "button": "node tools/button.ts",
+    "dry": "wrangler deploy --dry-run"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "Apache-2.0",
+  "type": "module",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261217.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24.7"
+  }
+}

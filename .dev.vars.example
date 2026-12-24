@@ -1,0 +1,1 @@
+IPATTEST_KEYS= # Run npm run keygen and paste the value after the first equals sign from .dev.vars
