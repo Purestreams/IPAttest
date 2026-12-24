@@ -96,6 +96,15 @@ node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt-bad-signature.json
 
 最后一条命令应报 `Invalid ml-dsa-44 signature` 并以非零状态退出；即使 Ed25519 签名仍然有效，`hybrid` 验证也不会接受被修改的 ML-DSA-44 签名。
 
+同样，可以只修改 Ed25519 签名（`ed`），保持正文、摘要和 ML-DSA-44 签名不变。使用新鲜的 `receipt.json` 及其对应的 `URL`、`N` 和 `pins.json`，在 60 秒有效期内运行：
+
+```sh
+node -e 'const fs = require("node:fs"); const r = JSON.parse(fs.readFileSync("receipt.json", "utf8")); const changed = r.signature.replace(/(ed=:)([A-Za-z0-9+/])/, (_, prefix, c) => prefix + (c === "A" ? "B" : "A")); if (changed === r.signature) throw Error("Ed25519 signature not found"); r.signature = changed; fs.writeFileSync("receipt-bad-ed-signature.json", JSON.stringify(r));'
+node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt-bad-ed-signature.json
+```
+
+最后一条命令应报 `Invalid ed25519 signature` 并以非零状态退出；即使 ML-DSA-44 签名未被修改，`hybrid` 验证也不会接受被修改的 Ed25519 签名。
+
 ## 部署
 
 使用 Node.js 24.7+（推荐 24 最新补丁版），需要 Cloudflare 账户。首次部署前检查 wrangler.jsonc 中的名称。默认名称 ipattest，部署会更新同名 Worker。
