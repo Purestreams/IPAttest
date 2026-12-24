@@ -21,28 +21,38 @@ node tools/cli.ts request "$URL" hybrid "$N" > receipt.json
 node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt.json
 ```
 
+`receipt.json` 保存原始响应正文（`body`）、`content-digest`（`digest`）、`signature-input`（`input`）和 `signature`。验签命令使用公钥检查摘要和签名，并检查目标 URL、模式、nonce 及有效期；成功时输出已验证的声明。`classic`、`quantum`、`hybrid` 都可以使用，但请求和验签时必须选择相同模式和 nonce。收据有效期为 60 秒，应立即验证；每次新请求都应生成新的 nonce。
+
 例如，使用 `curl` 发起 `classic` 模式请求：
 
 ```sh
 N=$(node tools/cli.ts nonce)
-curl -fsS \
+curl -fsS -i \
   -H "$(node tools/cli.ts header - classic "$N")" \
   "$URL/attest"
 ```
 
-一次实际测试的签名响应正文如下（`ip` 为当时观察到的请求来源地址）：
+一次实际测试中，HTTP 200 响应的签名相关响应头如下：
+
+```http
+content-digest: sha-256=:dKkjwL7TRMdqpE89kh2H3REsQqvOtbnkIj1bhtViipg=:
+signature-input: ed=("@status" "content-digest" "@target-uri";req);created=1798098835;expires=1798098895;nonce="OEcG1jHQMx9aH-Iqxv-n9qKzNoUpefR4VqP7qXyhqUs";keyid="eNsI5Y-cwdnlTNmQ7J5iWWuMPrk5uw3-5lXar7b99wI";alg="ed25519";tag="ipattest-v1"
+signature: ed=:GmAWdXuVeyrRPUJ1qa9TC8X2KYgh/3fgfpG4SMoVd9YSHSPEp5B7XU1Mf6UIlVCN4UGaIkjlZJ9cPmGJp/etCA==:
+```
+
+对应响应正文整理如下（`ip` 为当时观察到的请求来源地址）：
 
 ```json
 {
   "v": 1,
   "ip": "192.9.226.203",
-  "timestamp": 1798098647,
-  "nonce": "b_yRxjbwBRGmw4xPxj5skhfZmWGMOl__Q9G3RtfDbe4",
+  "timestamp": 1798098835,
+  "nonce": "OEcG1jHQMx9aH-Iqxv-n9qKzNoUpefR4VqP7qXyhqUs",
   "mode": "classic"
 }
 ```
 
-实际响应中的 IP 是 Cloudflare 观察到的请求来源，可能随网络环境和时间变化。以上 JSON 仅展示响应正文；完整收据还包括签名和摘要。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
+实际响应中的 IP 是 Cloudflare 观察到的请求来源，可能随网络环境和时间变化。上面的响应和签名仅供展示，已经过期；为方便阅读而缩进的 JSON 也不是用于计算摘要的原始字节。验签时必须保留原始正文，并使用新鲜请求的完整收据。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
 
 ## 部署
 
