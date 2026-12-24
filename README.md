@@ -3,7 +3,7 @@
 TypeScript reference implementation of short-lived, signed IP observations on Cloudflare Workers. Offline verification uses a pinned issuer, an expected URL, a verifier-generated challenge and a required signing policy.
 
 <!-- deploy -->
-Run `npm run button -- https://github.com/OWNER/REPO` to insert the Cloudflare button here.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Purestreams/IPAttest)
 <!-- end -->
 
 ## 部署
