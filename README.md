@@ -54,6 +54,39 @@ signature: ed=:GmAWdXuVeyrRPUJ1qa9TC8X2KYgh/3fgfpG4SMoVd9YSHSPEp5B7XU1Mf6UIlVCN4
 
 实际响应中的 IP 是 Cloudflare 观察到的请求来源，可能随网络环境和时间变化。上面的响应和签名仅供展示，已经过期；为方便阅读而缩进的 JSON 也不是用于计算摘要的原始字节。验签时必须保留原始正文，并使用新鲜请求的完整收据。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
 
+### Hybrid 签名与正文验证示例
+
+`hybrid` 模式对同一响应使用 Ed25519 和 ML-DSA-44 两种签名。先运行上面的 `hybrid` 请求和验签命令；验签成功时输出的 JSON 是已经验证的正文。下面是一次实际响应的签名相关头部：
+
+```http
+content-digest: sha-256=:ac1Q93u05IkQWaVk+n1nFbAxzQSeVtw56SSFnwZqC14=:
+signature-input: ed=("@status" "content-digest" "@target-uri";req);created=1798098932;expires=1798098992;nonce="B5IEsZqJnAXwK9Cwmr7yxIdt0r2RI56UvvW_LjJaZJU";keyid="eNsI5Y-cwdnlTNmQ7J5iWWuMPrk5uw3-5lXar7b99wI";alg="ed25519";tag="ipattest-v1", pq=("@status" "content-digest" "@target-uri";req);created=1798098932;expires=1798098992;nonce="B5IEsZqJnAXwK9Cwmr7yxIdt0r2RI56UvvW_LjJaZJU";keyid="_5fq1Jnw_OVhT2uZynP5oO0g16n9cT_Uu3tLVcXkXQ0";alg="ml-dsa-44";tag="ipattest-v1"
+signature: ed=:qhKvt2+mCcqUfOI8hIOFPwR1PXw+uP9AtGp9LnAVxp+wmiam7JieKGB8kjYLuJP8lJcdc2DU5/xc5T/tYxoVCQ==:, pq=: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:
+```
+
+对应正文（为了阅读而缩进）：
+
+```json
+{
+  "v": 1,
+  "ip": "192.9.226.203",
+  "timestamp": 1798098932,
+  "nonce": "B5IEsZqJnAXwK9Cwmr7yxIdt0r2RI56UvvW_LjJaZJU",
+  "mode": "hybrid"
+}
+```
+
+以上历史响应仅供展示，已经过期，不能用于当前验签。实际验证时使用新请求的 `receipt.json`：保留 `body` 的原始字符串，检查其 SHA-256 摘要与 `digest` 一致，然后用固定公钥分别验证两种签名，并核对目标 URL、签名参数、nonce、模式和有效期。上面的 `node tools/cli.ts verify` 会执行这些检查；只有两种签名都有效才会输出已验证正文。
+
+下面的实验使用刚获取的 `receipt.json`：修改正文中的 IP，并重新计算摘要，但保留原签名。随后验签应失败，证明不能仅通过重新计算摘要来伪造签名正文。如果刚运行过 `classic` 示例，请重新执行上面的 `hybrid` 请求和验签命令，以更新 `N` 和收据，然后在 60 秒内运行：
+
+```sh
+node -e 'const fs = require("node:fs"), crypto = require("node:crypto"); const r = JSON.parse(fs.readFileSync("receipt.json", "utf8")); const body = JSON.parse(r.body); body.ip = body.ip === "192.0.2.1" ? "192.0.2.2" : "192.0.2.1"; r.body = JSON.stringify(body); r.digest = "sha-256=:" + crypto.createHash("sha256").update(r.body).digest("base64") + ":"; fs.writeFileSync("receipt-tampered.json", JSON.stringify(r));'
+node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt-tampered.json
+```
+
+最后一条命令应报 `Invalid ed25519 signature` 并以非零状态退出。不要将改过的收据用于真实验证。
+
 ## 部署
 
 使用 Node.js 24.7+（推荐 24 最新补丁版），需要 Cloudflare 账户。首次部署前检查 wrangler.jsonc 中的名称。默认名称 ipattest，部署会更新同名 Worker。
