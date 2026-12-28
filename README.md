@@ -26,7 +26,7 @@ One potential application is privacy-preserving access to academic resources. A 
 
 The signed receipt has a 60-second freshness window. Historical signatures remain verifiable by default. For current access, require freshness and generate and atomically consume a fresh nonce to prevent replay.
 
-The Worker homepage displays a receipt and provides a one-click verifier. The verifier sends the receipt to this Worker and checks it with the instance’s current public keys; it is not independent offline verification.
+The Worker homepage displays a receipt, exports and imports proof bundles, and verifies signatures locally in the browser. Enter the expected issuer, required mode, and independently trusted key IDs; keys included in a bundle are not automatically trusted. The receipt is not sent to the server for browser verification. Load the page and verifier while online; once loaded, verification of an imported bundle requires no network request.
 
 ## Try the live demo
 
@@ -171,7 +171,19 @@ The Worker uses a Cloudflare Rate Limiting binding for `/attest`: **5 requests p
 
 Adjust `limit` and `period` under `ATTEST_RATE_LIMIT` in `wrangler.jsonc`, then redeploy. Cloudflare supports periods of 10 or 60 seconds. Use a distinct `namespace_id` for other bindings in the account unless they should share counters. Limits are approximate and counted separately by Cloudflare location; users sharing an IP share an allowance. Consider additional WAF rules for your deployment. See [Cloudflare's rate-limiting documentation](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
 
+### Preserve historical public keys
+
+The public archive `src/key-history.json` is scoped to its `issuer`; the deployed instance publishes the archived keys alongside its current keys. Before rotating or replacing `IPATTEST_KEYS`, independently authenticate the issuer and archive its current public keys:
+
+```sh
+npm run archive-keys -- https://ipa.amiya.eu.org
+```
+
+Review, commit and deploy the updated archive **before** rotating keys, then repeat for each future rotation. This stores public keys only, not the signing secret. Preserve trusted historical key IDs separately; a key supplied inside a proof bundle or fetched from the issuer is not automatically trusted. Forks and other deployments must configure their own issuer and archive; the included archive is published only for its matching origin. The current web and CLI verifiers select retained keys by the signed key ID.
+
 ## Local development
+
+After modifying `src/browser-verify.ts`, run `npm run build:client` and commit the regenerated `src/client-bundle.ts`.
 
 ```sh
 npm ci

@@ -32,13 +32,20 @@ export async function verifyReceipt(
   const algs = select(mode),
     parts = r.signature.split(", ");
   if (parts.length !== algs.length) throw Error("Incorrect signature count");
+  const keyIds = Array.from(
+    r.input.matchAll(/;keyid="([A-Za-z0-9_-]{43})"/g),
+    (m) => m[1],
+  );
+  if (keyIds.length !== algs.length) throw Error("Invalid key IDs");
   const inputs: string[] = [];
   for (const [i, alg] of algs.entries()) {
     const ed = alg === "ed25519";
-    const jwk = keys.find((k) =>
-      ed
-        ? k.kty === "OKP" && k.crv === "Ed25519" && k.alg === "Ed25519"
-        : k.kty === "AKP" && k.alg === "ML-DSA-44",
+    const jwk = keys.find(
+      (k) =>
+        k.kid === keyIds[i] &&
+        (ed
+          ? k.kty === "OKP" && k.crv === "Ed25519" && k.alg === "Ed25519"
+          : k.kty === "AKP" && k.alg === "ML-DSA-44"),
     );
     if (!jwk) throw Error("Trusted key unavailable");
     const raw = (ed ? jwk.x : jwk.pub)!;

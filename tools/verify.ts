@@ -55,13 +55,20 @@ export async function verify(
   const parts = r.signature.split(", ");
   const algs = select(mode);
   if (parts.length !== algs.length) throw Error("Signature count");
+  const keyIds = Array.from(
+    r.input.matchAll(/;keyid="([A-Za-z0-9_-]{43})"/g),
+    (m) => m[1],
+  );
+  if (keyIds.length !== algs.length) throw Error("Invalid key IDs");
   const input = algs
     .map((a, i) => {
       const ed = a === "ed25519";
-      const jwk = pins.keys.find((k) =>
-        ed
-          ? k.kty === "OKP" && k.crv === "Ed25519" && k.alg === "Ed25519"
-          : k.kty === "AKP" && k.alg === "ML-DSA-44",
+      const jwk = pins.keys.find(
+        (k) =>
+          k.kid === keyIds[i] &&
+          (ed
+            ? k.kty === "OKP" && k.crv === "Ed25519" && k.alg === "Ed25519"
+            : k.kty === "AKP" && k.alg === "ML-DSA-44"),
       );
       if (!jwk) throw Error("Missing trusted key");
       const raw = Buffer.from((ed ? jwk.x : jwk.pub)!, "base64url");

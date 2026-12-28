@@ -1,6 +1,9 @@
 import { test, after } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { local } from "../tools/runtime.ts";
+import { verifyLocal } from "../src/browser-verify.ts";
+import { verifyReceipt } from "../src/web-verify.ts";
 import { capture, verify, type Pins } from "../tools/verify.ts";
 import { accept, modes, digestOf, type Mode } from "../src/profile.ts";
 const m = local();
@@ -159,4 +162,113 @@ test("homepage verification accepts a receipt and rejects modified signatures", 
     (await m.dispatchFetch(origin + "/")).headers.get("content-type")!,
     /text\/html/,
   );
+});
+
+test("browser verification validates hybrid signatures and trusted key IDs", async () => {
+  const trusted = pins.keys.map((k) => k.kid);
+  assert.equal(
+    (await verifyLocal(h, pins.keys, origin, "hybrid", trusted)).claims.ip,
+    "192.0.2.1",
+  );
+  await assert.rejects(
+    verifyLocal(h, pins.keys, origin, "hybrid", []),
+    /not trusted/,
+  );
+  await assert.rejects(
+    verifyLocal(h, pins.keys, "https://other.example", "hybrid", trusted),
+  );
+  await assert.rejects(verifyLocal(h, pins.keys, origin, "classic", trusted));
+  await assert.rejects(
+    verifyLocal(
+      { ...h, body: h.body.replace("192.0.2.1", "192.0.2.9") },
+      pins.keys,
+      origin,
+      "hybrid",
+      trusted,
+    ),
+  );
+  const bad = {
+    ...h,
+    signature: h.signature.replace(
+      /pq=:(.)/,
+      (_, c: string) => "pq=:" + (c === "A" ? "B" : "A"),
+    ),
+  };
+  await assert.rejects(verifyLocal(bad, pins.keys, origin, "hybrid", trusted));
+});
+for (const mode of ["classic", "quantum"] as const)
+  test("browser verification supports " + mode, async () => {
+    const receipt = await capture(await get(mode, "192.0.2.20"), target);
+    const result = await verifyLocal(
+      receipt,
+      pins.keys,
+      origin,
+      mode,
+      pins.keys.map((k) => k.kid),
+    );
+    assert.equal(result.claims.mode, mode);
+  });
+test("historical keys are selected by signed key ID", async () => {
+  const extra = pins.keys.map((k) => ({ ...k, kid: "A".repeat(43) }));
+  assert.equal(
+    (await verifyReceipt(h, [...extra, ...pins.keys], target)).claims.ip,
+    "192.0.2.1",
+  );
+  assert.equal(
+    (
+      await verify(
+        h,
+        { keys: [...extra, ...pins.keys] },
+        target,
+        "hybrid",
+        nonce,
+      )
+    ).ip,
+    "192.0.2.1",
+  );
+});
+
+test("archived issuer keys verify a recorded historical hybrid receipt", async () => {
+  const doc = readFileSync("README.md", "utf8");
+  const section = doc.split("### Hybrid signatures and body verification")[1];
+  const headers = section.match(/```http\n([\s\S]*?)\n```/)![1];
+  const body = JSON.stringify(
+    JSON.parse(section.match(/```json\n([\s\S]*?)\n```/)![1]),
+  );
+  const getHeader = (name: string) =>
+    headers
+      .split("\n")
+      .find((line) => line.startsWith(name + ": "))!
+      .slice(name.length + 2);
+  const receipt = {
+    target: "https://ipa.amiya.eu.org/attest",
+    body,
+    digest: getHeader("content-digest"),
+    input: getHeader("signature-input"),
+    signature: getHeader("signature"),
+  };
+  const history = JSON.parse(readFileSync("src/key-history.json", "utf8")) as {
+    keys: Pins["keys"];
+  };
+  const ids = history.keys.map((k) => k.kid);
+  assert.equal(
+    (
+      await verifyLocal(
+        receipt,
+        history.keys,
+        "https://ipa.amiya.eu.org",
+        "hybrid",
+        ids,
+      )
+    ).claims.mode,
+    "hybrid",
+  );
+  assert.equal(
+    (await verifyReceipt(receipt, history.keys, receipt.target)).expired,
+    true,
+  );
+  const jwks = (await (
+    await m.dispatchFetch("https://ipa.amiya.eu.org/.well-known/jwks.json")
+  ).json()) as Pins;
+  assert.ok(ids.every((id) => jwks.keys.some((k) => k.kid === id)));
 });

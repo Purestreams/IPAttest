@@ -1,0 +1,18 @@
+{
+  "issuer": "https://ipa.amiya.eu.org",
+  "keys": [
+    {
+      "kid": "eNsI5Y-cwdnlTNmQ7J5iWWuMPrk5uw3-5lXar7b99wI",
+      "kty": "OKP",
+      "alg": "Ed25519",
+      "x": "EQ3JWrxwtCB5PBkrCP_r2gHfysiIIti3cry4-Gu4zZ4",
+      "crv": "Ed25519"
+    },
+    {
+      "kid": "_5fq1Jnw_OVhT2uZynP5oO0g16n9cT_Uu3tLVcXkXQ0",
+      "kty": "AKP",
+      "alg": "ML-DSA-44",
+      "pub": "N4luLiDZ86pUHJhj-XaTaEJfTKVmRgbmPQn9l8VcfLxkyNy43oKNw4XchFP1MdLAJv7SO8ZSYcDU-I3a-Xqmws69fYHn_WyEfxDlq8axufBiLFzHqR3nsO7tz3O-xqBkrfW-BTlUU8g24fsHU2FaaIJHpvZ_GXtTBWOF7xjgdn8cTZmNsvjHipnWrVvceCTvRqjRggdrD36RSx3m1DbbDjQx66-woLh2kphaXSb5ZZQzhDiZGJLVTqRHQjRduPcZC7co2k6NRG0Bw6pv_FP2PT7rZuLdt6DCjI21AGa1bsFoOj539wdn5Ccc3vaRUzZWrRoouCDGOm1I0GZIVxmk25MccNQ5m6iUzdNrqxG9tIOTobuXPWu_WD2vp-K5eCKVC_n8frikR_m8GUtFAdkXSOVukmf6OhD4bUbxPCdQYwlcvz1x-JvbsOaeLoaKps3DDGH7Vmb6YXnRx6iAIGQYENibQxOTeGNUKrQ14uohpe0yOMBu7jJr2HTIynJcCL58qcWpZiuMqLMoyLrSPEPHM9MiJa2Foj0LFk7sDCE3lW8orIHCkpWoiLWO_FewJtxSmoafVdokljS43iYTi6UJkxjLGp9Fb3Hd1KFLP0cax_IyfWsCnlzGM0tspHE_3TTR5_j5JBIL1G7X2LaUwFDsYNEhjEi0NqMajuRgfC49HqS4EuiRTwhGJ25QLO-EzYvW3O_wxM-B4-dygYwg0kuABNXxM0pxwVbb4JGHkzPjqmcNYXnUl9cVdUbiyxLvK9MWo1ARif1zYz7QugwEamlRnQtweaPvGHPuXKONvJBN3Qais6eyDTwnBgKnspGeSIsIN28VeQrbXWZJb1tFYl2nook-hhcaxrJZ7bpqApxOtEQg7pXCIx83j9cI__TOWP5pS0ucz3HP92Oyh51TukJubdFNUGjYuXAlZSi9ELbCDX3Cpxrb7qrSIYvCGyJb_7him0oLE0XVwn0u2yPfUJA-TbzQxR707edXKYC3KXRUI0WlwBHqTaebG3GMDlvOy0tZ7TzvCJpcPSMxNq_r0qrWkBLdC1QOWqERKB3CdBK18zxNqIC8tn6f6snDgqe09ri2fO3i1Zo1yBWJTx4iY2kcAN7MyIu9KdU2HpoT-q70FZl10HkS1HViirkpICIuiCGEnF7Bh6mlr7StkmQleG4snDrcFy94Q6khoHGdPJVQrFyKo9Sw_fjtSSmmDZ4R1mwWKRN2EROTqh4fSVqPwhzx4pgqOLhjzoFyUZILleozMMQqvaM20Xo1LTDATsGnUPtjE-pNHVyQf8Ksoem0moOtQVARZplOlOi-YgrOXSJD4wbzbNjsIfPaMrtF4EajzINgAgdcbOXMzSE6JSwiw2uT1Px877mQ9iO29Oy3b4ddIVfGBW81ytXGgqtK0XLpWm2EStbdRe0IPp4UFl1zdRb-NYiGcyWmX-CJ8HEMg65U5fNnUhn6b8wALFCtFlNhgKBaJbyW42wQOIapPVU-jYX0YwGSW--g45fvnlzQh1XOO9THY96OW6zcs2ci3GG3QSA2L3ZI8vqCxM-SZ08fKOh6nUjT3xNU_wquPdITafYYBy2N-XoCMIeQeMyV_uVkAmH8agGz3mIB8xt_ryN7SlFzjE03G5XP5JrOST9c3y7z4jWGTbntYNoOX2yTHjpWEJeV2NBnntqMT88X5ZbnJB3vLXpA3y-imX5G9cLUaIbWbkc3-zUUdG_X0vt0dkjwaYBcsYQjwaV35fWWzCWwf2TClQ"
+    }
+  ]
+}

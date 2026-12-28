@@ -22,7 +22,7 @@ IPAttest 是一个基于 TypeScript 和 Cloudflare Workers 的参考实现，使
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Purestreams/IPAttest)
 <!-- end -->
 
-Worker 首页会显示收据并提供一键验签。页面会将收据发送给当前 Worker，使用该实例现有公钥验证；这与独立的离线验证不同。
+Worker 首页支持下载、导入完整证明包，并在浏览器本地验签，不会将收据发回服务器。请自行填写预期发行方、签名模式和通过独立渠道核实的公钥 ID；证明包附带的公钥不会被自动信任。页面和验签脚本需先在线加载；加载后，导入证明包的验签无需网络请求。
 
 ## 在线实例
 
@@ -155,7 +155,19 @@ node -e "console.log(require('node:fs').readFileSync('.dev.vars', 'utf8').trim()
 
 第一条命令生成包含私钥的 `.dev.vars`；第二条命令输出 Secret 的完整值，复制后填入 Cloudflare 部署页的 `IPATTEST_KEYS` Secret，或在 Worker 设置中添加。输出的内容和 `.dev.vars` 都是敏感信息，请妥善保管，不要上传或分享。若 `.dev.vars` 已存在，生成命令会拒绝覆盖；更新现有实例时应继续使用并安全备份原有密钥，否则签名身份会改变。
 
+### 保留历史公钥
+
+`src/key-history.json` 按 `issuer` 区分发行方，线上 JWKS 会同时发布该发行方的当前和已归档公钥。更换 `IPATTEST_KEYS` 之前，先通过独立渠道核实发行方，再归档当前公钥：
+
+```sh
+npm run archive-keys -- https://ipa.amiya.eu.org
+```
+
+检查、提交并部署更新后的档案，**然后再轮换密钥**；以后每次轮换都应重复此步骤。档案只含公钥，不含签名私钥。请另外保存可信历史公钥 ID；证明包中附带的公钥或线上下载的公钥不能自动视为可信。其他部署应配置自己的发行方和档案；随仓库附带的档案只对匹配的发行方地址发布。网页和 CLI 按被签名的公钥 ID 选择历史公钥。
+
 ## 本地测试
+
+修改 `src/browser-verify.ts` 后，运行 `npm run build:client` 并提交生成的 `src/client-bundle.ts`。
 
 ```sh
 npm ci

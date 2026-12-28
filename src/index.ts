@@ -1,5 +1,7 @@
 import { isIP } from "node:net";
 import { home } from "./home.ts";
+import { clientBundle } from "./client-bundle.ts";
+import history from "./key-history.json" with { type: "json" };
 import { verifyReceipt } from "./web-verify.ts";
 import {
   algorithms,
@@ -42,6 +44,12 @@ async function loadKeys(secret: string) {
   }
   return result;
 }
+function mergeKeys(current: PublicKey[], origin: string): PublicKey[] {
+  const archived = history.issuer === origin ? history.keys : [];
+  return Array.from(
+    new Map([...archived, ...current].map((k) => [k.kid, k])).values(),
+  );
+}
 let cache: ReturnType<typeof loadKeys> | undefined;
 const error = (status: number, msg: string) =>
   new Response(msg, { status, headers: { "cache-control": "no-store" } });
@@ -82,7 +90,10 @@ export default {
         const keys = await (cache ??= loadKeys(env.IPATTEST_KEYS));
         const result = await verifyReceipt(
           JSON.parse(chunks),
-          Array.from(keys.values(), (k) => k.jwk),
+          mergeKeys(
+            Array.from(keys.values(), (k) => k.jwk),
+            u.origin,
+          ),
           u.origin + "/attest",
         );
         return Response.json(result, {
@@ -96,6 +107,13 @@ export default {
       }
     }
     if (request.method !== "GET") return error(405, "GET only");
+    if (u.pathname === "/client.js")
+      return new Response(clientBundle, {
+        headers: {
+          "content-type": "text/javascript; charset=utf-8",
+          "cache-control": "no-cache",
+        },
+      });
     if (u.pathname === "/")
       return new Response(home, {
         headers: {
@@ -111,7 +129,12 @@ export default {
       if (discovery) {
         const keys = await (cache ??= loadKeys(env.IPATTEST_KEYS));
         return Response.json(
-          { keys: Array.from(keys.values(), (k) => k.jwk) },
+          {
+            keys: mergeKeys(
+              Array.from(keys.values(), (k) => k.jwk),
+              u.origin,
+            ),
+          },
           { headers: { "cache-control": "public, max-age=60" } },
         );
       }

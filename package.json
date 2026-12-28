@@ -10,7 +10,9 @@
     "bench": "node tools/bench.ts",
     "cli": "node tools/cli.ts",
     "button": "node tools/button.ts",
-    "dry": "wrangler deploy --dry-run"
+    "dry": "wrangler deploy --dry-run",
+    "build:client": "node tools/build-client.ts",
+    "archive-keys": "node tools/archive-keys.ts"
   },
   "keywords": [],
   "author": "",
@@ -28,5 +30,8 @@
   "private": true,
   "engines": {
     "node": ">=24.7"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.5.4"
   }
 }
