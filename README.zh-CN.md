@@ -193,6 +193,8 @@ curl -i -H "$(node tools/cli.ts header - "$MODE" "$N")" "$URL/attest"
 
 ## 协议 v1
 
+新收据还会包含 Cloudflare 请求元数据 `asn`、`asOrganization`（网络组织）、`country`（国家代码）和 `colo`（Cloudflare 节点）。字段不可用或不符合格式时为 `null`；不含这些字段的旧版 v1 收据仍可验证。国家是基于 IP 的估计，`colo` 是处理请求的 Cloudflare 数据中心，并非用户所在地。这些字段都包含在签名正文中。读取字段不需要额外调用地理位置 API，但仍受 Workers 请求量、CPU 和项目现有接口限流约束。参见 [Cloudflare 请求元数据](https://developers.cloudflare.com/workers/runtime-apis/request/)和 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)。
+
 * `GET /attest` 不接受查询参数；必需的 `Accept-Signature` 使用 `src/profile.ts` 生成的严格规范子集。nonce 为 22–86 个不带填充的 base64url 字符，至少包含 128 位新鲜随机性。不支持的输入返回 400，不会静默降级。
 * `classic` 要求 Ed25519，`quantum` 要求空上下文的纯 ML-DSA-44，`hybrid` 要求对同一正文、挑战、目标和时间的两种签名。验证器检查原始正文及规范头部；通用 RFC 9421 实现可能接受其他表示形式。
 * 签名覆盖 RFC 9421 的 `@status`、`content-digest` 和 `@target-uri`;req，摘要使用 RFC 9530 SHA-256。`created` 为服务器 Unix 时间，`expires` 比它晚 60 秒，tag 为 `ipattest-v1`；启用 `--fresh` 时允许最多 5 秒未来时钟偏差。CLI 只接受 200 响应。每种算法使用一个密钥，key ID 是 DER SubjectPublicKeyInfo 的 SHA-256 base64url 指纹，JWKS 使用 OKP 和 AKP。

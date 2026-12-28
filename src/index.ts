@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { networkObservation } from "./observation.ts";
 import { home } from "./home.ts";
 import { clientBundle } from "./client-bundle.ts";
 import history from "./key-history.json" with { type: "json" };
@@ -157,7 +158,15 @@ export default {
       const { mode, nonce } = challenge;
       const keys = await (cache ??= loadKeys(env.IPATTEST_KEYS));
       const timestamp = Math.floor(Date.now() / 1000);
-      const body = JSON.stringify({ v: 1, ip, timestamp, nonce, mode });
+      const cf = (request as Request & { cf?: unknown }).cf;
+      const body = JSON.stringify({
+        v: 1,
+        ip,
+        timestamp,
+        nonce,
+        mode,
+        ...networkObservation(cf),
+      });
       const digest = await digestOf(body);
       const parts = await Promise.all(
         select(mode).map(async (a) => {

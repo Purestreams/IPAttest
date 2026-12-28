@@ -272,3 +272,88 @@ test("archived issuer keys verify a recorded historical hybrid receipt", async (
   ).json()) as Pins;
   assert.ok(ids.every((id) => jwks.keys.some((k) => k.kid === id)));
 });
+
+test("Cloudflare network metadata is signed and absent values remain optional", async () => {
+  const { default: worker } = await import("../src/index.ts");
+  const { generate } = await import("../tools/keys.ts");
+  const limiter = { limit: async () => ({ success: true }) };
+  const env = {
+    IPATTEST_KEYS: generate(),
+    ATTEST_RATE_LIMIT: limiter,
+    VERIFY_RATE_LIMIT: limiter,
+  };
+  const request = new Request(target, {
+    headers: {
+      "cf-connecting-ip": "192.0.2.40",
+      "accept-signature": accept("hybrid", nonce),
+    },
+  });
+  Object.defineProperty(request, "cf", {
+    value: {
+      asn: 64500,
+      asOrganization: "Example Network",
+      country: "US",
+      colo: "SJC",
+    },
+  });
+  const signed = await worker.fetch(request, env);
+  const receipt = await capture(signed, target);
+  const jwks = (await (
+    await worker.fetch(new Request(origin + "/.well-known/jwks.json"), env)
+  ).json()) as Pins;
+  const claims = await verify(receipt, jwks, target, "hybrid", nonce);
+  assert.deepEqual(
+    [claims.asn, claims.asOrganization, claims.country, claims.colo],
+    [64500, "Example Network", "US", "SJC"],
+  );
+  const forged = receipt.body.replace('"asn":64500', '"asn":64501');
+  await assert.rejects(
+    verify(
+      { ...receipt, body: forged, digest: await digestOf(forged) },
+      jwks,
+      target,
+      "hybrid",
+      nonce,
+    ),
+  );
+  const noCf = new Request(target, {
+    headers: {
+      "cf-connecting-ip": "192.0.2.41",
+      "accept-signature": accept("classic", nonce),
+    },
+  });
+  const missing = (await (await worker.fetch(noCf, env)).json()) as {
+    asn: number | null;
+    asOrganization: string | null;
+    country: string | null;
+    colo: string | null;
+  };
+  assert.deepEqual(
+    [missing.asn, missing.asOrganization, missing.country, missing.colo],
+    [null, null, null, null],
+  );
+});
+
+test("network metadata stays within receipt size limits", async () => {
+  const { networkObservation } = await import("../src/observation.ts");
+  const metadata = networkObservation({
+    asn: 4294967295,
+    asOrganization: "X".repeat(158),
+    country: "US",
+    colo: "SJC",
+  });
+  assert.equal(metadata.asOrganization?.length, 158);
+  const body = JSON.stringify({
+    v: 1,
+    ip: "ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255",
+    timestamp: 9999999999,
+    nonce: "x".repeat(86),
+    mode: "hybrid",
+    ...metadata,
+  });
+  assert.ok(body.length <= 512);
+  assert.equal(
+    networkObservation({ asOrganization: "X".repeat(200) }).asOrganization,
+    null,
+  );
+});
