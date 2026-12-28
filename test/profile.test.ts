@@ -428,3 +428,119 @@ test("direct proof accepts a verifier challenge and requested mode", async () =>
   });
   assert.equal(bad.status, 400);
 });
+
+test("user context is signed on proof and attest requests", async () => {
+  const context = "我的项目：α-123";
+  const encoded = Buffer.from(context, "utf8").toString("base64url");
+  for (const [path, ip] of [
+    ["/proof", "192.0.2.60"],
+    ["/attest", "192.0.2.61"],
+  ] as const) {
+    const targetUrl = origin + path;
+    const headers = {
+      "cf-connecting-ip": ip,
+      "accept-signature": accept("hybrid", nonce),
+      "ipattest-context": encoded,
+    };
+    const response = await m.dispatchFetch(targetUrl, { headers });
+    assert.equal(response.status, 200);
+    const receipt =
+      path === "/proof"
+        ? ((await response.json()) as typeof h)
+        : await capture(response, targetUrl);
+    assert.equal(
+      (await verify(receipt, pins, targetUrl, "hybrid", nonce)).context,
+      context,
+    );
+    assert.equal(
+      (
+        await verifyLocal(
+          receipt,
+          pins.keys,
+          origin,
+          "hybrid",
+          pins.keys.map((k) => k.kid),
+        )
+      ).claims.context,
+      context,
+    );
+    const forged = receipt.body.replace(context, "attacker");
+    await assert.rejects(
+      verify(
+        { ...receipt, body: forged, digest: await digestOf(forged) },
+        pins,
+        targetUrl,
+        "hybrid",
+        nonce,
+      ),
+    );
+  }
+});
+
+test("user context rejects invalid encoding, control characters and oversized text", async () => {
+  const { parseContext } = await import("../src/context.ts");
+  assert.equal(parseContext(null), undefined);
+  assert.equal(
+    parseContext(Buffer.from("a".repeat(64)).toString("base64url")),
+    "a".repeat(64),
+  );
+  for (const invalid of [
+    "",
+    "***",
+    "YQ==",
+    Buffer.from("x".repeat(65)).toString("base64url"),
+    Buffer.from("a\nb").toString("base64url"),
+    "_w",
+  ])
+    assert.throws(() => parseContext(invalid));
+  const response = await m.dispatchFetch(origin + "/proof", {
+    headers: {
+      "cf-connecting-ip": "192.0.2.62",
+      "ipattest-context": Buffer.from("x".repeat(65)).toString("base64url"),
+    },
+  });
+  assert.equal(response.status, 400);
+  const body = JSON.stringify({
+    v: 1,
+    ip: "ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255",
+    timestamp: Number.MAX_SAFE_INTEGER,
+    nonce: "x".repeat(86),
+    mode: "hybrid",
+    asn: 4294967295,
+    asOrganization: "x".repeat(158),
+    country: "US",
+    colo: "SJC",
+    context: "x".repeat(64),
+  });
+  assert.ok(body.length <= 512);
+});
+
+test("oversized serialized context is rejected instead of issuing an unverifiable receipt", async () => {
+  const { default: worker } = await import("../src/index.ts");
+  const { generate } = await import("../tools/keys.ts");
+  const limiter = { limit: async () => ({ success: true }) };
+  const env = {
+    IPATTEST_KEYS: generate(),
+    ATTEST_RATE_LIMIT: limiter,
+    VERIFY_RATE_LIMIT: limiter,
+  };
+  const challenge = "x".repeat(86);
+  const request = new Request(origin + "/proof", {
+    headers: {
+      "cf-connecting-ip": "ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255",
+      "accept-signature": accept("hybrid", challenge),
+      "ipattest-context": Buffer.from("\\".repeat(64)).toString("base64url"),
+    },
+  });
+  Object.defineProperty(request, "cf", {
+    value: {
+      asn: 4294967295,
+      asOrganization: "x".repeat(158),
+      country: "US",
+      colo: "SJC",
+    },
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 400);
+  assert.match(await response.text(), /Context too long/);
+});

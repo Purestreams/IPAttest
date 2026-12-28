@@ -37,6 +37,15 @@ wget -qO- https://ipa.amiya.eu.org/proof
 
 `/proof` 对实际请求地址签名；未提供 `Accept-Signature` 时，由服务器生成随机 nonce。它与 `/attest` 共用限流额度；打开首页会请求这两个接口。服务器生成的 nonce 不能代替验证者独立生成的挑战。需要判断近期访问资格时，应通过 `Accept-Signature` 提供验证者生成的 nonce，并确保只使用一次。使用 CLI 验证保存的 `/proof` 收据时，发行方参数应填写完整的 `/proof` URL。网页支持导入原始收据或证明包；下载的证明包文件名包含收据中的 Unix 时间戳。
 
+如需把用户提供的文本或标识绑定到签名正文，可使用 `IPAttest-Context` 请求头，值为不带填充的 UTF-8 Base64URL；解码后的文本须为 1–64 字节，且不能包含控制字符。若 JSON 转义与其他字段合计超过正文 512 字符限制，接口返回 HTTP 400，请缩短文本。例如（需要 Node.js）：
+
+```sh
+CONTEXT=$(node -e 'process.stdout.write(Buffer.from("my-project-123", "utf8").toString("base64url"))')
+curl -fsS -H "IPAttest-Context: $CONTEXT" https://ipa.amiya.eu.org/proof
+```
+
+签名中的 `context` 由请求者提供，会以明文出现在收据里。发行方不会验证它的身份、所有权或是否构成完整信任链；验证者仍需将它与预期值比较。未提供请求头时省略该字段，旧收据仍可验证。网页会自动编码可选文本。
+
 在项目根目录运行以下示例，获取一份 `hybrid` 收据并验证（需要 Node.js 24.7+）：
 
 ```sh

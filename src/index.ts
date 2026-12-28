@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import { networkObservation } from "./observation.ts";
+import { parseContext } from "./context.ts";
 import { home } from "./home.ts";
 import { clientBundle } from "./client-bundle.ts";
 import history from "./key-history.json" with { type: "json" };
@@ -171,6 +172,12 @@ export default {
       } catch {
         return error(400, "Expected IPAttest v1 Accept-Signature");
       }
+      let context: string | undefined;
+      try {
+        context = parseContext(request.headers.get("ipattest-context"));
+      } catch {
+        return error(400, "Invalid IPAttest-Context");
+      }
       const { mode, nonce } = challenge;
       const keys = await (cache ??= loadKeys(env.IPATTEST_KEYS));
       const timestamp = Math.floor(Date.now() / 1000);
@@ -182,7 +189,10 @@ export default {
         nonce,
         mode,
         ...networkObservation(cf),
+        ...(context !== undefined ? { context } : {}),
       });
+      if (body.length > 512)
+        return error(400, "Context too long for this observation");
       const digest = await digestOf(body);
       const parts = await Promise.all(
         select(mode).map(async (a) => {

@@ -41,6 +41,15 @@ wget -qO- https://ipa.amiya.eu.org/proof
 
 `/proof` signs its actual request URL and generates a random nonce when no `Accept-Signature` header is supplied. It shares the `/attest` rate limit; the homepage requests both endpoints on load. The server-generated nonce is not an independently generated verifier challenge. For freshness-sensitive access decisions, send a verifier-generated nonce in `Accept-Signature` and enforce single use. To verify a saved `/proof` receipt with the CLI, pass the full `/proof` URL as the issuer argument. The homepage accepts raw receipts and proof bundles; bundle downloads include the receipt's Unix timestamp in the filename.
 
+To bind optional user-provided text or an identifier into the signed body, send `IPAttest-Context` as unpadded base64url-encoded UTF-8. The decoded text must be 1–64 bytes and contain no control characters. If JSON escaping and other fields would exceed the 512-character body limit, the request is rejected with HTTP 400; shorten the text. For example, with Node.js installed:
+
+```sh
+CONTEXT=$(node -e 'process.stdout.write(Buffer.from("my-project-123", "utf8").toString("base64url"))')
+curl -fsS -H "IPAttest-Context: $CONTEXT" https://ipa.amiya.eu.org/proof
+```
+
+The signed `context` is provided by the requester, publicly visible in the receipt, and is not validated as an identity, proof of ownership, or complete trust chain. A verifier must compare it with the expected value separately. If no header is supplied, the field is omitted; existing receipts remain valid. The homepage encodes the optional text automatically.
+
 From the project root, with Node.js 24.7 or newer:
 
 ```sh
