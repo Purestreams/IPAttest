@@ -22,7 +22,7 @@ IPAttest 是一个基于 TypeScript 和 Cloudflare Workers 的参考实现，使
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Purestreams/IPAttest)
 <!-- end -->
 
-Worker 首页支持下载、导入完整证明包，并在浏览器本地验签，不会将收据发回服务器。请自行填写预期发行方、签名模式和通过独立渠道核实的公钥 ID；证明包附带的公钥不会被自动信任。页面和验签脚本需先在线加载；加载后，导入证明包的验签无需网络请求。
+Worker 首页支持下载、导入完整证明包，并在浏览器本地验签，不会将收据发回服务器。演示页默认使用本站发布的公钥和发行方地址，证明包附带的公钥不会被用作信任来源。该演示依赖本站提供的公钥，不等同于独立核实发行方公钥。页面和验签脚本需先在线加载；加载后，导入证明包的验签无需网络请求。
 
 ## 在线实例
 

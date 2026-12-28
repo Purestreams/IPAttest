@@ -26,7 +26,7 @@ One potential application is privacy-preserving access to academic resources. A 
 
 The signed receipt has a 60-second freshness window. Historical signatures remain verifiable by default. For current access, require freshness and generate and atomically consume a fresh nonce to prevent replay.
 
-The Worker homepage displays a receipt, exports and imports proof bundles, and verifies signatures locally in the browser. Enter the expected issuer, required mode, and independently trusted key IDs; keys included in a bundle are not automatically trusted. The receipt is not sent to the server for browser verification. Load the page and verifier while online; once loaded, verification of an imported bundle requires no network request.
+The Worker homepage displays a receipt, exports and imports proof bundles, and verifies signatures locally in the browser. The demo verifies against this site’s published keys and issuer origin by default; it does not trust keys supplied in an imported bundle. This demonstrates verification by the site, not independently authenticated issuer keys. The receipt is not sent to the server for browser verification. Load the page and verifier while online; once loaded, verification of an imported bundle requires no network request.
 
 ## Try the live demo
 
