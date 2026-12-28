@@ -544,3 +544,16 @@ test("oversized serialized context is rejected instead of issuing an unverifiabl
   assert.equal(response.status, 400);
   assert.match(await response.text(), /Context too long/);
 });
+
+test("proof age uses local clock and handles past, future and invalid times", async () => {
+  const { formatProofAge } = await import("../src/relative-time.ts");
+  const now = 1_800_000_000_000;
+  assert.equal(formatProofAge(now / 1000 - 120, now, "en"), "2 minutes ago");
+  assert.equal(formatProofAge(now / 1000 - 7200, now, "en"), "2 hours ago");
+  assert.equal(formatProofAge(now / 1000 - 172800, now, "en"), "2 days ago");
+  assert.equal(formatProofAge(now / 1000 + 120, now, "en"), "in 2 minutes");
+  assert.equal(
+    formatProofAge(Number.MAX_SAFE_INTEGER, now, "en"),
+    "Time unavailable",
+  );
+});

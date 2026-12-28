@@ -1,3 +1,4 @@
+export { formatProofAge } from "./relative-time.ts";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import {
   accept,
