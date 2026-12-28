@@ -22,7 +22,10 @@ export async function verifyLocal(
   trusted: string[],
 ) {
   const url = new URL(origin);
-  if (url.origin !== origin || receipt.target !== origin + "/attest")
+  if (
+    url.origin !== origin ||
+    ![origin + "/attest", origin + "/proof"].includes(receipt.target)
+  )
     throw Error("Issuer does not match the expected origin");
   if (
     typeof receipt.body !== "string" ||

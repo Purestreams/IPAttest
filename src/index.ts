@@ -89,13 +89,18 @@ export default {
         }
         chunks += decoder.decode();
         const keys = await (cache ??= loadKeys(env.IPATTEST_KEYS));
+        const receipt = JSON.parse(chunks);
+        const expectedTarget =
+          receipt.target === u.origin + "/proof"
+            ? u.origin + "/proof"
+            : u.origin + "/attest";
         const result = await verifyReceipt(
-          JSON.parse(chunks),
+          receipt,
           mergeKeys(
             Array.from(keys.values(), (k) => k.jwk),
             u.origin,
           ),
-          u.origin + "/attest",
+          expectedTarget,
         );
         return Response.json(result, {
           headers: { "cache-control": "no-store" },
@@ -123,7 +128,8 @@ export default {
         },
       });
     const discovery = u.pathname === "/.well-known/jwks.json";
-    if (!discovery && u.pathname !== "/attest")
+    const proof = u.pathname === "/proof";
+    if (!discovery && !proof && u.pathname !== "/attest")
       return error(404, "Unknown endpoint");
     if (!env.IPATTEST_KEYS) return error(503, "Keys not provisioned");
     try {
@@ -151,7 +157,17 @@ export default {
         return error(429, "Rate limit exceeded");
       let challenge;
       try {
-        challenge = parse(request.headers.get("accept-signature") ?? "");
+        const header = request.headers.get("accept-signature");
+        challenge =
+          proof && header === null
+            ? {
+                mode: "hybrid" as const,
+                nonce: b64(crypto.getRandomValues(new Uint8Array(32)).buffer)
+                  .replace(/\+/g, "-")
+                  .replace(/\//g, "_")
+                  .replace(/=+$/, ""),
+              }
+            : parse(header ?? "");
       } catch {
         return error(400, "Expected IPAttest v1 Accept-Signature");
       }
@@ -183,6 +199,17 @@ export default {
           };
         }),
       );
+      if (proof)
+        return Response.json(
+          {
+            target: u.href,
+            body,
+            digest,
+            input: parts.map((x) => x.input).join(", "),
+            signature: parts.map((x) => x.signature).join(", "),
+          },
+          { headers: { "cache-control": "private, no-store, no-transform" } },
+        );
       return new Response(body, {
         headers: {
           "content-type": "application/json",

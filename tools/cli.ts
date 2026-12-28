@@ -17,10 +17,19 @@ else if (cmd === "request") {
   console.log(JSON.stringify(await capture(response, target), null, 2));
 } else if (cmd === "verify") {
   if (option && option !== "--fresh") throw Error("Unknown verify option");
+  const supplied = new URL(url);
+  if (
+    !["/", "/attest", "/proof"].includes(supplied.pathname) ||
+    supplied.search ||
+    supplied.hash
+  )
+    throw Error("Expected an issuer origin or an /attest or /proof URL");
+  const target =
+    supplied.origin + (supplied.pathname === "/proof" ? "/proof" : "/attest");
   const claims = await verify(
     read(file),
     read(keys),
-    new URL("/attest", url).href,
+    target,
     mode,
     nonce,
     undefined,

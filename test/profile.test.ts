@@ -357,3 +357,74 @@ test("network metadata stays within receipt size limits", async () => {
     null,
   );
 });
+
+test("direct proof returns a verifiable hybrid JSON receipt with a fresh nonce", async () => {
+  const proofTarget = origin + "/proof";
+  const headers = { "cf-connecting-ip": "192.0.2.50" };
+  const response = await m.dispatchFetch(proofTarget, { headers });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control")!, /no-store/);
+  const receipt = (await response.json()) as typeof h;
+  const claims = JSON.parse(receipt.body);
+  assert.equal(receipt.target, proofTarget);
+  assert.equal(claims.mode, "hybrid");
+  assert.match(claims.nonce, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(
+    (await verify(receipt, pins, proofTarget, "hybrid", claims.nonce)).ip,
+    "192.0.2.50",
+  );
+  assert.equal(
+    (
+      await verifyLocal(
+        receipt,
+        pins.keys,
+        origin,
+        "hybrid",
+        pins.keys.map((k) => k.kid),
+      )
+    ).claims.ip,
+    "192.0.2.50",
+  );
+  const result = await m.dispatchFetch(origin + "/verify", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "cf-connecting-ip": "192.0.2.50",
+    },
+    body: JSON.stringify(receipt),
+  });
+  assert.equal(result.status, 200);
+  const next = (await (
+    await m.dispatchFetch(proofTarget, { headers })
+  ).json()) as typeof h;
+  assert.notEqual(JSON.parse(next.body).nonce, claims.nonce);
+  await assert.rejects(
+    verifyLocal(
+      { ...receipt, target: origin + "/attest" },
+      pins.keys,
+      origin,
+      "hybrid",
+      pins.keys.map((k) => k.kid),
+    ),
+  );
+});
+
+test("direct proof accepts a verifier challenge and requested mode", async () => {
+  const proofTarget = origin + "/proof";
+  const response = await m.dispatchFetch(proofTarget, {
+    headers: {
+      "cf-connecting-ip": "192.0.2.51",
+      "accept-signature": accept("classic", nonce),
+    },
+  });
+  assert.equal(response.status, 200);
+  const receipt = (await response.json()) as typeof h;
+  assert.equal(
+    (await verify(receipt, pins, proofTarget, "classic", nonce)).mode,
+    "classic",
+  );
+  const bad = await m.dispatchFetch(proofTarget, {
+    headers: { "cf-connecting-ip": "192.0.2.51", "accept-signature": "bad" },
+  });
+  assert.equal(bad.status, 400);
+});

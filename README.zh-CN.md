@@ -28,6 +28,15 @@ Worker 首页支持下载、导入完整证明包，并在浏览器本地验签�
 
 实例地址：[https://ipa.amiya.eu.org/](https://ipa.amiya.eu.org/)，公钥地址：[/.well-known/jwks.json](https://ipa.amiya.eu.org/.well-known/jwks.json)。
 
+直接输出完整的 Hybrid 签名 JSON 收据：
+
+```sh
+curl -fsS https://ipa.amiya.eu.org/proof
+wget -qO- https://ipa.amiya.eu.org/proof
+```
+
+`/proof` 对实际请求地址签名；未提供 `Accept-Signature` 时，由服务器生成随机 nonce。它与 `/attest` 共用限流额度；打开首页会请求这两个接口。服务器生成的 nonce 不能代替验证者独立生成的挑战。需要判断近期访问资格时，应通过 `Accept-Signature` 提供验证者生成的 nonce，并确保只使用一次。使用 CLI 验证保存的 `/proof` 收据时，发行方参数应填写完整的 `/proof` URL。网页支持导入原始收据或证明包；下载的证明包文件名包含收据中的 Unix 时间戳。
+
 在项目根目录运行以下示例，获取一份 `hybrid` 收据并验证（需要 Node.js 24.7+）：
 
 ```sh

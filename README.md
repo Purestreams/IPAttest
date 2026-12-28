@@ -32,6 +32,15 @@ The Worker homepage displays a receipt, exports and imports proof bundles, and v
 
 **Endpoint:** [ipa.amiya.eu.org](https://ipa.amiya.eu.org/) · **Public keys:** [JWKS](https://ipa.amiya.eu.org/.well-known/jwks.json)
 
+To print a complete hybrid signed JSON receipt directly:
+
+```sh
+curl -fsS https://ipa.amiya.eu.org/proof
+wget -qO- https://ipa.amiya.eu.org/proof
+```
+
+`/proof` signs its actual request URL and generates a random nonce when no `Accept-Signature` header is supplied. It shares the `/attest` rate limit; the homepage requests both endpoints on load. The server-generated nonce is not an independently generated verifier challenge. For freshness-sensitive access decisions, send a verifier-generated nonce in `Accept-Signature` and enforce single use. To verify a saved `/proof` receipt with the CLI, pass the full `/proof` URL as the issuer argument. The homepage accepts raw receipts and proof bundles; bundle downloads include the receipt's Unix timestamp in the filename.
+
 From the project root, with Node.js 24.7 or newer:
 
 ```sh
