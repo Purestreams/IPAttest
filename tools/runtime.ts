@@ -22,6 +22,10 @@ export function local(rateLimit = 5) {
           compatibilityFlags: ["webcrypto_modern_algorithms", "nodejs_compat"],
           bindings: { IPATTEST_KEYS: generate() },
           ratelimits: {
+            VERIFY_RATE_LIMIT: {
+              namespace_id: "1002",
+              simple: { limit: 30, period: 60 },
+            },
             ATTEST_RATE_LIMIT: {
               namespace_id: "1001",
               simple: { limit: rateLimit, period: 60 },

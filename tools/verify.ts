@@ -37,6 +37,7 @@ export async function verify(
   mode: Mode,
   nonce: string,
   now = Math.floor(Date.now() / 1000),
+  requireFresh = false,
 ) {
   accept(mode, nonce);
   if (r.target !== target || typeof r.body !== "string" || r.body.length > 512)
@@ -45,7 +46,10 @@ export async function verify(
   const t = c.timestamp;
   if (c.v !== 1 || !isIP(c.ip) || c.nonce !== nonce || c.mode !== mode)
     throw Error("Incorrect claims");
-  if (!Number.isSafeInteger(t) || t > now + 5 || now >= t + ttl)
+  if (
+    !Number.isSafeInteger(t) ||
+    (requireFresh && (t > now + 5 || now >= t + ttl))
+  )
     throw Error("Invalid time");
   if ((await digestOf(r.body)) !== r.digest) throw Error("Digest mismatch");
   const parts = r.signature.split(", ");

@@ -67,9 +67,9 @@ for (const [name, patch] of Object.entries({
     assert.rejects(verify({ ...h, ...patch }, pins, target, "hybrid", nonce)),
   );
 test("expired", () =>
-  assert.rejects(verify(h, pins, target, "hybrid", nonce, time + 60)));
+  assert.rejects(verify(h, pins, target, "hybrid", nonce, time + 60, true)));
 test("future", () =>
-  assert.rejects(verify(h, pins, target, "hybrid", nonce, time - 6)));
+  assert.rejects(verify(h, pins, target, "hybrid", nonce, time - 6, true)));
 test("wrong nonce", () =>
   assert.rejects(verify(h, pins, target, "hybrid", nonce + "A")));
 test("reject downgrade", async () =>
@@ -113,10 +113,50 @@ test("reject POST", async () =>
 test("reject query", async () =>
   assert.equal((await m.dispatchFetch(target + "?ip=192.0.2.2")).status, 400));
 test("rate limit is per IP and does not affect discovery", async () => {
-  for (let i = 0; i < 5; i++) assert.equal((await get("classic", "192.0.2.10")).status, 200);
+  for (let i = 0; i < 5; i++)
+    assert.equal((await get("classic", "192.0.2.10")).status, 200);
   const limited = await get("classic", "192.0.2.10");
   assert.equal(limited.status, 429);
   assert.match(limited.headers.get("cache-control")!, /no-store/);
   assert.equal((await get("classic", "192.0.2.11")).status, 200);
-  assert.equal((await m.dispatchFetch(origin + "/.well-known/jwks.json")).status, 200);
+  assert.equal(
+    (await m.dispatchFetch(origin + "/.well-known/jwks.json")).status,
+    200,
+  );
+});
+
+test("historical receipt remains verifiable", async () =>
+  assert.equal(
+    (await verify(h, pins, target, "hybrid", nonce, time + 3600)).ip,
+    "192.0.2.1",
+  ));
+
+test("homepage verification accepts a receipt and rejects modified signatures", async () => {
+  const post = (receipt: unknown) =>
+    m.dispatchFetch(origin + "/verify", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "cf-connecting-ip": "192.0.2.12",
+      },
+      body: JSON.stringify(receipt),
+    });
+  const valid = await post(h);
+  assert.equal(valid.status, 200);
+  assert.equal(
+    ((await valid.json()) as { claims: { ip: string } }).claims.ip,
+    "192.0.2.1",
+  );
+  const broken = {
+    ...h,
+    signature: h.signature.replace(
+      /pq=:(.)/,
+      (_, c: string) => "pq=:" + (c === "A" ? "B" : "A"),
+    ),
+  };
+  assert.equal((await post(broken)).status, 400);
+  assert.match(
+    (await m.dispatchFetch(origin + "/")).headers.get("content-type")!,
+    /text\/html/,
+  );
 });

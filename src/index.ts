@@ -1,4 +1,6 @@
 import { isIP } from "node:net";
+import { home } from "./home.ts";
+import { verifyReceipt } from "./web-verify.ts";
 import {
   algorithms,
   parse,
@@ -15,7 +17,12 @@ import {
 } from "./profile.ts";
 type Env = {
   IPATTEST_KEYS: string;
-  ATTEST_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  VERIFY_RATE_LIMIT: {
+    limit(options: { key: string }): Promise<{ success: boolean }>;
+  };
+  ATTEST_RATE_LIMIT: {
+    limit(options: { key: string }): Promise<{ success: boolean }>;
+  };
 };
 type Key = { jwk: PublicKey; pkcs8: string };
 async function loadKeys(secret: string) {
@@ -41,15 +48,60 @@ const error = (status: number, msg: string) =>
 export default {
   async fetch(request: Request, env: Env) {
     const u = new URL(request.url);
-    if (request.method !== "GET") return error(405, "GET only");
     if (u.search || u.hash || u.href !== u.origin + u.pathname)
       return error(400, "Unexpected URL components");
+    if (u.pathname === "/verify" && request.method === "POST") {
+      if (!env.IPATTEST_KEYS) return error(503, "Keys not provisioned");
+      const ip = request.headers.get("cf-connecting-ip");
+      if (
+        !ip ||
+        !isIP(ip) ||
+        request.headers.has("cf-worker") ||
+        ip === "2a06:98c0:3600::103"
+      )
+        return error(403, "Direct Cloudflare ingress required");
+      if (!(await env.VERIFY_RATE_LIMIT.limit({ key: ip })).success)
+        return error(429, "Rate limit exceeded");
+      try {
+        const reader = request.body?.getReader();
+        if (!reader) return error(400, "Missing receipt");
+        let size = 0,
+          chunks = "";
+        const decoder = new TextDecoder();
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > 16384) {
+            await reader.cancel();
+            return error(413, "Receipt too large");
+          }
+          chunks += decoder.decode(value, { stream: true });
+        }
+        chunks += decoder.decode();
+        const keys = await (cache ??= loadKeys(env.IPATTEST_KEYS));
+        const result = await verifyReceipt(
+          JSON.parse(chunks),
+          Array.from(keys.values(), (k) => k.jwk),
+          u.origin + "/attest",
+        );
+        return Response.json(result, {
+          headers: { "cache-control": "no-store" },
+        });
+      } catch {
+        return Response.json(
+          { error: "Invalid receipt or signature" },
+          { status: 400, headers: { "cache-control": "no-store" } },
+        );
+      }
+    }
+    if (request.method !== "GET") return error(405, "GET only");
     if (u.pathname === "/")
-      return Response.json({
-        service: "IPAttest",
-        version: 1,
-        endpoint: "/attest",
-        keys: "/.well-known/jwks.json",
+      return new Response(home, {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+        },
       });
     const discovery = u.pathname === "/.well-known/jwks.json";
     if (!discovery && u.pathname !== "/attest")

@@ -16,11 +16,13 @@ IPAttest 是一个基于 TypeScript 和 Cloudflare Workers 的参考实现，使
 
 > **信任边界**：自托管 Worker 的运营者可以签发虚假观测，因此验证者必须信任发行方并独立核实其公钥。证明不代表 IP 所有权、用户身份、独占控制、持续连接或 Cloudflare 背书。收据本身包含明文 IP，不具备零知识隐私。代理和 NAT 会影响观测地址。此参考实现未经安全审计。
 
-支持 `classic`（Ed25519）、`quantum`（ML-DSA-44）和 `hybrid`（两种签名均须通过）三种模式。收据有效期为 60 秒；验证者须生成并原子消费一次性 nonce，以防重放。
+支持 `classic`（Ed25519）、`quantum`（ML-DSA-44）和 `hybrid`（两种签名均须通过）三种模式。收据包含 60 秒的新鲜度窗口；默认仍可验证历史签名。如需判断当前访问资格，验证者须检查新鲜度并生成、原子消费一次性 nonce，以防重放。
 
 <!-- deploy -->
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Purestreams/IPAttest)
 <!-- end -->
+
+Worker 首页会显示收据并提供一键验签。页面会将收据发送给当前 Worker，使用该实例现有公钥验证；这与独立的离线验证不同。
 
 ## 在线实例
 
@@ -37,7 +39,7 @@ node tools/cli.ts request "$URL" hybrid "$N" > receipt.json
 node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt.json
 ```
 
-`receipt.json` 保存原始响应正文（`body`）、`content-digest`（`digest`）、`signature-input`（`input`）和 `signature`。验签命令使用公钥检查摘要和签名，并检查目标 URL、模式、nonce 及有效期；成功时输出已验证的声明。`classic`、`quantum`、`hybrid` 都可以使用，但请求和验签时必须选择相同模式和 nonce。收据有效期为 60 秒，应立即验证；每次新请求都应生成新的 nonce。
+`receipt.json` 保存原始响应正文（`body`）、`content-digest`（`digest`）、`signature-input`（`input`）和 `signature`。验签命令使用公钥检查摘要和签名，并检查目标 URL、模式、nonce；成功时输出已验证的声明。添加 `--fresh` 可检查有效期。`classic`、`quantum`、`hybrid` 都可以使用，但请求和验签时必须选择相同模式和 nonce。收据的新鲜度窗口为 60 秒；每次新请求都应生成新的 nonce。
 
 例如，使用 `curl` 发起 `classic` 模式请求：
 
@@ -68,7 +70,7 @@ signature: ed=:GmAWdXuVeyrRPUJ1qa9TC8X2KYgh/3fgfpG4SMoVd9YSHSPEp5B7XU1Mf6UIlVCN4
 }
 ```
 
-实际响应中的 IP 是 Cloudflare 观察到的请求来源，可能随网络环境和时间变化。上面的响应和签名仅供展示，已经过期；为方便阅读而缩进的 JSON 也不是用于计算摘要的原始字节。验签时必须保留原始正文，并使用新鲜请求的完整收据。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
+实际响应中的 IP 是 Cloudflare 观察到的请求来源，可能随网络环境和时间变化。上面的响应和签名仅供展示，已超出新鲜度窗口；为方便阅读而缩进的 JSON 也不是用于计算摘要的原始字节。验签时必须保留原始正文，并使用新鲜请求的完整收据。示例直接下载公钥仅用于演示，生产环境必须通过独立可信渠道核实并固定公钥。请勿公开包含真实 IP 的收据。
 
 ### Hybrid 签名与正文验证示例
 
@@ -98,7 +100,7 @@ signature: ed=:qhKvt2+mCcqUfOI8hIOFPwR1PXw+uP9AtGp9LnAVxp+wmiam7JieKGB8kjYLuJP8l
 
 </details>
 
-以上历史响应仅供展示，已经过期，不能用于当前验签。实际验证时使用新请求的 `receipt.json`：保留 `body` 的原始字符串，检查其 SHA-256 摘要与 `digest` 一致，然后用固定公钥分别验证两种签名，并核对目标 URL、签名参数、nonce、模式和有效期。上面的 `node tools/cli.ts verify` 会执行这些检查；只有两种签名都有效才会输出已验证正文。
+以上历史响应仅供展示，已超出新鲜度窗口。实际验证时使用新请求的 `receipt.json`：保留 `body` 的原始字符串，检查其 SHA-256 摘要与 `digest` 一致，然后用固定公钥分别验证两种签名，并核对目标 URL、签名参数、nonce 和模式；加 `--fresh` 可检查有效期。上面的 `node tools/cli.ts verify` 会执行这些检查；只有两种签名都有效才会输出已验证正文。
 
 下面的实验使用刚获取的 `receipt.json`：修改正文中的 IP，并重新计算摘要，但保留原签名。随后验签应失败，证明不能仅通过重新计算摘要来伪造签名正文。如果刚运行过 `classic` 示例，请重新执行上面的 `hybrid` 请求和验签命令，以更新 `N` 和收据，然后在 60 秒内运行：
 
@@ -138,7 +140,7 @@ node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt-bad-ed-signature.j
 
 ### 限流
 
-`/attest` 使用 Cloudflare Workers Rate Limiting binding，默认每个来源 IP 每 60 秒 5 次；超过限制返回 HTTP 429。限流在签名前执行，无效的签名请求也会计入。公钥接口 `/.well-known/jwks.json` 不受此限制。可在 `wrangler.jsonc` 的 `ATTEST_RATE_LIMIT` 中调整 `limit` 和 `period`（Cloudflare 支持 10 或 60 秒），修改后重新部署。`namespace_id` 在同一 Cloudflare 账户内应与其他不需共享计数的限流绑定不同。
+`/attest` 使用 Cloudflare Workers Rate Limiting binding，默认每个来源 IP 每 60 秒 5 次；超过限制返回 HTTP 429。限流在签名前执行，无效的签名请求也会计入。公钥接口 `/.well-known/jwks.json` 不受此限制。`/verify` 接口单独限制每个 IP 每 60 秒 30 次。可在 `wrangler.jsonc` 的 `ATTEST_RATE_LIMIT` 中调整 `limit` 和 `period`（Cloudflare 支持 10 或 60 秒），修改后重新部署。`namespace_id` 在同一 Cloudflare 账户内应与其他不需共享计数的限流绑定不同。
 
 此限制按 Cloudflare 数据中心分别近似计数，并非严格的全球配额；共享 IP 的用户也会共用额度。请根据实际流量调整，并按需在域名前配置额外的 WAF 规则。[Cloudflare 限流文档](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)
 
@@ -181,7 +183,7 @@ curl -i -H "$(node tools/cli.ts header - "$MODE" "$N")" "$URL/attest"
 
 * `GET /attest` 不接受查询参数；必需的 `Accept-Signature` 使用 `src/profile.ts` 生成的严格规范子集。nonce 为 22–86 个不带填充的 base64url 字符，至少包含 128 位新鲜随机性。不支持的输入返回 400，不会静默降级。
 * `classic` 要求 Ed25519，`quantum` 要求空上下文的纯 ML-DSA-44，`hybrid` 要求对同一正文、挑战、目标和时间的两种签名。验证器检查原始正文及规范头部；通用 RFC 9421 实现可能接受其他表示形式。
-* 签名覆盖 RFC 9421 的 `@status`、`content-digest` 和 `@target-uri`;req，摘要使用 RFC 9530 SHA-256。`created` 为服务器 Unix 时间，`expires` 比它晚 60 秒，tag 为 `ipattest-v1`；允许最多 5 秒未来时钟偏差。CLI 只接受 200 响应。每种算法使用一个密钥，key ID 是 DER SubjectPublicKeyInfo 的 SHA-256 base64url 指纹，JWKS 使用 OKP 和 AKP。
+* 签名覆盖 RFC 9421 的 `@status`、`content-digest` 和 `@target-uri`;req，摘要使用 RFC 9530 SHA-256。`created` 为服务器 Unix 时间，`expires` 比它晚 60 秒，tag 为 `ipattest-v1`；启用 `--fresh` 时允许最多 5 秒未来时钟偏差。CLI 只接受 200 响应。每种算法使用一个密钥，key ID 是 DER SubjectPublicKeyInfo 的 SHA-256 base64url 指纹，JWKS 使用 OKP 和 AKP。
 * `GET /.well-known/jwks.json` 发布公钥。必须独立核实并固定公钥；轮换时需经认证更新，且保留旧公钥直到旧收据过期。示例验证器使用一组固定公钥。
 * 仅部署在可信的 Cloudflare 入口。使用 `CF-Connecting-IP` 作为观测地址，忽略 `X-Forwarded-For`，并尽力拒绝 `CF-Worker` 和已记录的跨区哨兵地址。避免同区子请求、不可信路由和 Pseudo IPv4 覆盖；这些检查不能证明直接的终端用户连接。请单独测试真实入口，本地地址可能是回环地址。
 * 运营者可以签发虚假观测。签名不证明 IP 所有权、身份、独占控制、地理位置、持续访问或 Cloudflare 背书。代理和 NAT 会影响观测地址，挑战值和时间戳可能被关联。应用不使用 IP 数据库且不记录请求；平台及上游的日志策略另行适用。此参考实现未经安全审计。

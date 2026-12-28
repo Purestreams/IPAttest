@@ -24,7 +24,9 @@ One potential application is privacy-preserving access to academic resources. A 
 | `quantum` | ML-DSA-44 |
 | `hybrid` | Both Ed25519 and ML-DSA-44 |
 
-Receipts expire after 60 seconds. Verifiers must generate a fresh nonce and atomically consume it to prevent replay.
+The signed receipt has a 60-second freshness window. Historical signatures remain verifiable by default. For current access, require freshness and generate and atomically consume a fresh nonce to prevent replay.
+
+The Worker homepage displays a receipt and provides a one-click verifier. The verifier sends the receipt to this Worker and checks it with the instance’s current public keys; it is not independent offline verification.
 
 ## Try the live demo
 
@@ -41,7 +43,7 @@ node tools/cli.ts request "$URL" hybrid "$N" > receipt.json
 node tools/cli.ts verify "$URL" hybrid "$N" pins.json receipt.json
 ```
 
-The last command outputs the verified claims. `receipt.json` contains the original response body (`body`), digest (`digest`), signature parameters (`input`), and signatures (`signature`). Verification checks the digest, both signatures in `hybrid` mode, the expected URL, nonce, mode, and expiration. Use the same mode and nonce for the request and verification, and verify promptly.
+The last command outputs the verified claims. `receipt.json` contains the original response body (`body`), digest (`digest`), signature parameters (`input`), and signatures (`signature`). Verification checks the digest, both signatures in `hybrid` mode, the expected URL, nonce, and mode. Add `--fresh` to enforce the 60-second validity window. Use the same mode and nonce for the request and verification.
 
 The downloaded JWKS is for demonstration only: in production, independently authenticate and pin the issuer's keys. Protect receipts because they contain plaintext IP addresses.
 
@@ -76,7 +78,7 @@ Its body, formatted for display:
 }
 ```
 
-The IP is the source observed at that time. The recorded response has expired. The pretty-printed JSON is not the original byte sequence: always preserve the original body when checking its digest and signatures.
+The IP is the source observed at that time. The recorded response is outside its freshness window. The pretty-printed JSON is not the original byte sequence: always preserve the original body when checking its digest and signatures.
 
 ### Hybrid signatures and body verification
 
@@ -85,7 +87,7 @@ The IP is the source observed at that time. The recorded response has expired. T
 <details>
 <summary>Show a recorded hybrid response and its complete signatures</summary>
 
-This historical response is expired and is included for inspection only.
+This historical response is outside its freshness window and is included for inspection.
 
 ```http
 content-digest: sha-256=:ac1Q93u05IkQWaVk+n1nFbAxzQSeVtw56SSFnwZqC14=:
@@ -107,7 +109,7 @@ Body formatted for display:
 
 </details>
 
-To verify a fresh receipt, the supplied CLI checks the original body's SHA-256 digest, both signatures against pinned public keys, the target URL, signature parameters, nonce, mode, and validity period. Successful output is the verified body.
+To verify a fresh receipt, the supplied CLI checks the original body's SHA-256 digest, both signatures against pinned public keys, the target URL, signature parameters, nonce, and mode. Add `--fresh` to check the validity period. Successful output is the verified body.
 
 #### Change the body
 
@@ -165,7 +167,7 @@ The first command creates `.dev.vars` containing private keys. Copy the complete
 
 ### Rate limiting
 
-The Worker uses a Cloudflare Rate Limiting binding for `/attest`: **5 requests per source IP per 60 seconds** by default. Requests over the threshold return HTTP 429. The check happens before signing, and malformed signature challenges also consume the allowance. The public JWKS endpoint is not subject to this limit.
+The Worker uses a Cloudflare Rate Limiting binding for `/attest`: **5 requests per source IP per 60 seconds** by default. Requests over the threshold return HTTP 429. The check happens before signing, and malformed signature challenges also consume the allowance. The public JWKS endpoint is not subject to this limit. The `/verify` endpoint has a separate default limit of 30 requests per IP per 60 seconds.
 
 Adjust `limit` and `period` under `ATTEST_RATE_LIMIT` in `wrangler.jsonc`, then redeploy. Cloudflare supports periods of 10 or 60 seconds. Use a distinct `namespace_id` for other bindings in the account unless they should share counters. Limits are approximate and counted separately by Cloudflare location; users sharing an IP share an allowance. Consider additional WAF rules for your deployment. See [Cloudflare's rate-limiting documentation](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
 
@@ -196,7 +198,7 @@ Use HTTPS in production. Offline verification does not remember used nonces; the
 
 * GET /attest without query parameters. The required Accept-Signature field uses the strict canonical subset generated by src/profile.ts. Use 22–86 unpadded base64url characters from at least 128 bits of fresh randomness. Missing or unsupported input returns 400. No silent policy fallback.
 * Classic requires Ed25519. Quantum requires pure ML-DSA-44 with empty context. Hybrid requires both over the same exact body, challenge, target and time. The signed JSON mode prevents accepting one policy as another. The verifier checks the original body string and the exact canonical headers. Generic RFC 9421 implementations may allow other representations.
-* RFC 9421 components are @status, content-digest and @target-uri;req. Recompute the RFC 9530 SHA-256 digest. Created is the server Unix timestamp, expires is 60 seconds later and tag is ipattest-v1. Allow up to five seconds of future clock skew. The CLI expects a 200 response and signs no other status. One key per algorithm. Key IDs are base64url SHA-256 fingerprints of DER SubjectPublicKeyInfo. JWKS uses OKP and AKP.
+* RFC 9421 components are @status, content-digest and @target-uri;req. Recompute the RFC 9530 SHA-256 digest. Created is the server Unix timestamp, expires is 60 seconds later and tag is ipattest-v1. With `--fresh`, allow up to five seconds of future clock skew. The CLI expects a 200 response and signs no other status. One key per algorithm. Key IDs are base64url SHA-256 fingerprints of DER SubjectPublicKeyInfo. JWKS uses OKP and AKP.
 * GET /.well-known/jwks.json publishes public keys. Pin them independently. Key rotation requires an authenticated update and retaining the previous pins for unexpired receipts. The sample verifier uses a single pinned key set.
 * Deploy only on a trusted Cloudflare ingress. CF-Connecting-IP is the observed address. X-Forwarded-For is ignored. The Worker rejects CF-Worker and the documented cross-zone sentinel as best-effort checks. Avoid same-zone subrequests, untrusted routes and Pseudo IPv4 overwrite. These checks cannot establish a direct end-user connection. Test real ingress separately. Local runs may return loopback addresses.
 * The operator can sign false observations. A signature does not establish IP ownership, user identity, non-transferability, geographic location, continued access or Cloudflare endorsement. Proxies and NAT affect the observed address. An observer can correlate challenge values and timestamps. The application uses no IP database and does not log requests. Platform and upstream logging policies are separate. This reference implementation has not received a security audit.

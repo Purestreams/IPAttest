@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { accept, type Mode } from "../src/profile.ts";
+import { accept, ttl, type Mode } from "../src/profile.ts";
 import { capture, verify } from "./verify.ts";
-const [cmd, url, m, nonce, keys, file] = process.argv.slice(2);
+const [cmd, url, m, nonce, keys, file, option] = process.argv.slice(2);
 const mode = m as Mode;
 const read = (name: string) => JSON.parse(readFileSync(name, "utf8"));
 if (cmd === "nonce") console.log(randomBytes(32).toString("base64url"));
@@ -16,18 +16,26 @@ else if (cmd === "request") {
   });
   console.log(JSON.stringify(await capture(response, target), null, 2));
 } else if (cmd === "verify") {
-  console.log(
-    JSON.stringify(
-      await verify(
-        read(file),
-        read(keys),
-        new URL("/attest", url).href,
-        mode,
-        nonce,
-      ),
-    ),
+  if (option && option !== "--fresh") throw Error("Unknown verify option");
+  const claims = await verify(
+    read(file),
+    read(keys),
+    new URL("/attest", url).href,
+    mode,
+    nonce,
+    undefined,
+    option === "--fresh",
   );
+  const now = Math.floor(Date.now() / 1000);
+  console.error(
+    now < claims.timestamp - 5
+      ? "Signature valid; timestamp is in the future"
+      : now >= claims.timestamp + ttl
+        ? "Signature valid; receipt expired"
+        : "Signature valid; receipt is within its validity period",
+  );
+  console.log(JSON.stringify(claims));
 } else
   throw Error(
-    "Use nonce | header - MODE NONCE | request ORIGIN MODE NONCE | verify ORIGIN MODE NONCE JWKS RECEIPT",
+    "Use nonce | header - MODE NONCE | request ORIGIN MODE NONCE | verify ORIGIN MODE NONCE JWKS RECEIPT [--fresh]",
   );
